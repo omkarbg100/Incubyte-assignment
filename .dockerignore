@@ -1,0 +1,12 @@
+.git/
+**/node_modules/
+frontend/dist/
+backend/public/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+mongo-data/
