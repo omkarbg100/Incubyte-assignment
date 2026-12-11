@@ -33,21 +33,21 @@ export default function Admin() {
   }
 
   return (
-    <main className="page-shell admin-page">
+    <main className="page">
       <div className="page-heading"><div><span className="eyebrow">Administration</span><h1>Event control center</h1><p>Create and maintain events, keep seats accurate, and update what your audience sees.</p></div></div>
       {message && <p className="form-message success-message" role="status">{message}</p>}
       {error && <p className="form-message error-message" role="alert">{error}</p>}
 
-      <section className="admin-panel">
+      <section className="card mb-5 p-5 sm:p-6">
         <EventEditor onSaved={createSaved} />
       </section>
 
-      <section className="admin-panel">
-        <div className="section-heading"><div><h2>Upcoming events</h2><p>Manage details or add seats.</p></div><span>{events.length} events</span></div>
+      <section className="card p-5 sm:p-6">
+        <div className="section-heading"><div><h2>Upcoming events</h2><p>Manage details or add seats.</p></div><span className="chip">{events.length} events</span></div>
         {editing && <EventEditor key={editing.id} event={editing} onSaved={saved} onCancel={() => setEditing(null)} />}
         {loading && <div className="empty-state">Loading events…</div>}
-        {!loading && events.length === 0 && !error && <div className="empty-state"><h3>No upcoming events</h3><p>Add your first event above.</p></div>}
-        <div className="admin-events-grid">
+        {!loading && events.length === 0 && !error && <div className="empty-state"><div><h3 className="font-black text-cream">No upcoming events</h3><p>Add your first event above.</p></div></div>}
+        <div className="mt-5 grid gap-4">
           {events.map((event) => <AdminEventCard key={event.id} event={event} onChanged={loadEvents} onEdit={(selected) => { setEditing(selected); setMessage(''); }} onDelete={deleteEvent} />)}
         </div>
       </section>

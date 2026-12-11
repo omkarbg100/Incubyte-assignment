@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../AuthContext';
 import { apiFetch } from '../api';
 import { formatDateTime, formatPrice } from '../utils';
+import { visualForCategory } from '../visuals';
 
 export default function EventCard({ event, onBooked }) {
   const { token, user } = useAuth();
@@ -10,7 +11,7 @@ export default function EventCard({ event, onBooked }) {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime, setCurrentTime] = useState(Date.now);
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 30000);
@@ -20,6 +21,7 @@ export default function EventCard({ event, onBooked }) {
   const soldOut = Number(event.seatsAvailable) === 0;
   const started = new Date(event.dateTime).getTime() <= currentTime;
   const disabled = soldOut || started || !user || submitting;
+  const visual = visualForCategory(event.category);
 
   async function handleBook(eventForm) {
     eventForm.preventDefault();
@@ -54,40 +56,49 @@ export default function EventCard({ event, onBooked }) {
   }
 
   return (
-    <article className={`event-card ${started ? 'event-past' : ''}`}>
-      <div className="event-card-top">
-        <span className={`category-pill category-${event.category}`}>{event.category}</span>
-        <span className="event-code">{event.eventCode}</span>
-      </div>
-      <h3>{event.name}</h3>
-      <p className="event-venue">{event.venue}</p>
-      <time className="event-date" dateTime={event.dateTime}>{formatDateTime(event.dateTime)}</time>
-
-      <div className="event-facts">
-        <div><span>Ticket price</span><strong>{formatPrice(event.ticketPrice)}</strong></div>
-        <div><span>Seats available</span><strong>{event.seatsAvailable}</strong></div>
-      </div>
-
-      <form className="booking-form" onSubmit={handleBook}>
-        <label htmlFor={`tickets-${event.id}`}>Tickets</label>
-        <div className="booking-row">
-          <input
-            id={`tickets-${event.id}`}
-            type="number"
-            min="1"
-            max={event.seatsAvailable}
-            step="1"
-            value={tickets}
-            disabled={disabled}
-            onChange={(inputEvent) => setTickets(Number(inputEvent.target.value))}
-          />
-          <button className="button button-primary" type="submit" disabled={disabled} title={soldOut ? 'Sold out' : started ? 'Event has already started' : !user ? 'Log in to book' : 'Book tickets'}>
-            {soldOut ? 'Sold out' : started ? 'Started' : submitting ? 'Booking…' : 'Book'}
-          </button>
+    <article className={`group card card-hover flex min-w-0 flex-col overflow-hidden ${started ? 'opacity-75' : ''}`}>
+      <div className="image-sheen relative h-44 overflow-hidden bg-panel">
+        <img className="h-full w-full object-cover transition duration-700 group-hover:scale-110" src={visual.image} alt={visual.alt} loading="lazy" decoding="async" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+        <div className="absolute inset-x-4 top-4 flex items-start justify-between gap-3">
+          <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs font-black tracking-wide text-accent uppercase backdrop-blur">{event.category}</span>
+          <span className={`rounded-full border px-3 py-1 text-xs font-bold backdrop-blur ${started ? 'border-white/15 bg-black/55 text-muted' : soldOut ? 'border-red-400/30 bg-red-500/15 text-red-200' : 'border-emerald-400/25 bg-emerald-500/15 text-emerald-200'}`}>{started ? 'Started' : soldOut ? 'Sold out' : 'Upcoming'}</span>
         </div>
-      </form>
+        <span className="absolute bottom-4 left-4 rounded-full bg-black/55 px-3 py-1 text-xs font-bold text-cream/80 backdrop-blur">{event.eventCode}</span>
+      </div>
 
-      {(message || error) && <p className={error ? 'form-message error-message' : 'form-message success-message'} role="status">{error || message}</p>}
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="mt-1 text-xl font-black leading-tight text-cream">{event.name}</h3>
+        <p className="mt-2 text-sm text-muted">{event.venue}</p>
+        <time className="mt-3 block text-sm font-medium text-cream/70" dateTime={event.dateTime}>{formatDateTime(event.dateTime)}</time>
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="panel p-3"><span className="mb-1 block text-xs text-muted">Ticket price</span><strong className="text-sm text-cream">{formatPrice(event.ticketPrice)}</strong></div>
+          <div className="panel p-3"><span className="mb-1 block text-xs text-muted">Seats left</span><strong className="text-sm text-cream">{event.seatsAvailable}</strong></div>
+        </div>
+
+        <form className="mt-auto pt-5" onSubmit={handleBook}>
+          <label className="label mb-2" htmlFor={`tickets-${event.id}`}>Tickets</label>
+          <div className="grid grid-cols-[72px_1fr] gap-2">
+            <input
+              className="input px-2 text-center"
+              id={`tickets-${event.id}`}
+              type="number"
+              min="1"
+              max={event.seatsAvailable}
+              step="1"
+              value={tickets}
+              disabled={disabled}
+              onChange={(inputEvent) => setTickets(Number(inputEvent.target.value))}
+            />
+            <button className="btn btn-primary px-3" type="submit" disabled={disabled} title={soldOut ? 'Sold out' : started ? 'Event has already started' : !user ? 'Log in to book' : 'Book tickets'}>
+              {soldOut ? 'Sold out' : started ? 'Started' : submitting ? 'Booking…' : 'Book'}
+            </button>
+          </div>
+        </form>
+
+        {(message || error) && <p className={`form-message ${error ? 'error-message' : 'success-message'}`} role="status">{error || message}</p>}
+      </div>
     </article>
   );
 }
