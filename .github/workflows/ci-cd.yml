@@ -1,0 +1,151 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Backend tests and frontend checks
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      JWT_SECRET: test-secret
+      BCRYPT_ROUNDS: "4"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run backend test suite
+        working-directory: backend
+        run: npm test -- --runInBand
+
+      - name: Collect backend coverage
+        working-directory: backend
+        run: npm run test:coverage -- --runInBand
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  docker:
+    name: Build production image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t bandbook:${{ github.sha }} .
+
+  deploy-ec2:
+    name: Deploy Docker Compose app to AWS EC2
+    runs-on: ubuntu-latest
+    needs: [test, docker]
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+      github.repository_owner != ''
+    environment: production
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: ${{ secrets.EC2_PORT || 22 }}
+          script_stop: true
+          envs: >-
+            EC2_PROJECT_DIR,EC2_REPO_URL,DEPLOY_BRANCH,
+            JWT_SECRET,JWT_EXPIRES_IN,ADMIN_EMAIL,ADMIN_PASSWORD,ADMIN_NAME,
+            CORS_ORIGIN,EC2_HOST
+          script: |
+            set -e
+
+            PROJECT_DIR="${EC2_PROJECT_DIR:-/home/ubuntu/BandBook}"
+            REPO_URL="${EC2_REPO_URL}"
+            DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
+
+            if [ -d "$PROJECT_DIR/.git" ]; then
+              cd "$PROJECT_DIR"
+              git fetch origin "$DEPLOY_BRANCH"
+              git checkout "$DEPLOY_BRANCH"
+              git reset --hard "origin/$DEPLOY_BRANCH"
+            else
+              if [ -z "$REPO_URL" ]; then
+                echo "EC2_REPO_URL is required on first deployment."
+                exit 1
+              fi
+              mkdir -p "$PROJECT_DIR"
+              git clone --branch "$DEPLOY_BRANCH" "$REPO_URL" "$PROJECT_DIR"
+              cd "$PROJECT_DIR"
+            fi
+
+            if [ ! -f .env ]; then
+              if [ -z "${JWT_SECRET:-}" ]; then
+                echo "JWT_SECRET is required to create the production .env file."
+                exit 1
+              fi
+              umask 077
+              {
+                printf 'JWT_SECRET=%s\n' "$JWT_SECRET"
+                printf 'JWT_EXPIRES_IN=%s\n' "${JWT_EXPIRES_IN:-1d}"
+                printf 'ADMIN_EMAIL=%s\n' "${ADMIN_EMAIL:-}"
+                printf 'ADMIN_PASSWORD=%s\n' "${ADMIN_PASSWORD:-}"
+                printf 'ADMIN_NAME=%s\n' "${ADMIN_NAME:-Administrator}"
+                printf 'CORS_ORIGIN=%s\n' "${CORS_ORIGIN:-http://${EC2_HOST}}"
+              } > .env
+            fi
+
+            docker compose up -d --build
+            docker compose ps
+
+            for attempt in $(seq 1 30); do
+              if docker compose exec -T app wget -qO- http://127.0.0.1:5000/api/health; then
+                echo "Deployment health check passed."
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "Deployment health check failed."
+                docker compose logs app
+                exit 1
+              fi
+              sleep 2
+            done
+
+            docker image prune -f
+        env:
+          EC2_PROJECT_DIR: ${{ vars.EC2_PROJECT_DIR || '/home/ubuntu/BandBook' }}
+          EC2_REPO_URL: ${{ secrets.EC2_REPO_URL }}
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          JWT_EXPIRES_IN: ${{ secrets.JWT_EXPIRES_IN || '1d' }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_NAME: ${{ secrets.ADMIN_NAME }}
+          CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
