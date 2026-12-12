@@ -1,6 +1,32 @@
-# BandBook ( Incibyte Assignement)
+# BandBook (Incubyte Assignment)
 
-BandBook is a full-stack event ticketing application for bands, concerts, conferences, sports, and theatre teams. It provides secure registration/login, upcoming-event discovery, search and filters, ticket reservation, booking history, cancellation, and administrator event management.
+BandBook is a full-stack event ticket booking system for concerts, conferences, sports, and theatre events. It provides secure registration/login, upcoming-event discovery, search and filters, ticket booking, booking history/cancellation, and administrator event management.
+
+## Documentation
+
+- [Docs index](./docs/README.md)
+- [Architecture](./docs/architecture.md)
+- [API reference](./docs/api.md)
+- [Test report](./docs/test-report.md)
+- [TDD notes](./docs/tdd.md)
+- [EC2 infra/config](./infra/README.md)
+- [Prompts (effective prompts + example)](./prompts/README.md)
+
+## Screenshots
+
+| Home | Event booking flow |
+|---|---|
+| ![Home](./docs/screenshots/01-home.png) | ![Booking confirmation](./docs/screenshots/06-booking-confirmation.png) |
+
+| Login | Admin dashboard |
+|---|---|
+| ![Login](./docs/screenshots/02-login.png) | ![Admin dashboard](./docs/screenshots/05-admin.png) |
+
+| My Bookings | Mobile |
+|---|---|
+| ![My bookings](./docs/screenshots/07-my-bookings.png) | ![Mobile home](./docs/screenshots/08-mobile-home.png) |
+
+More: [docs/screenshots](./docs/screenshots/)
 
 ## Features
 
@@ -324,6 +350,8 @@ Only the user whose `user` id matches may cancel. Only `confirmed` bookings can 
 
 ## CI/CD for AWS EC2
 
+Infrastructure details/config: [`infra/ec2/EC2-CONFIG.md`](./infra/ec2/EC2-CONFIG.md).
+
 Workflow: `.github/workflows/ci-cd.yml`.
 
 ### What CI runs
@@ -419,6 +447,14 @@ docker compose exec -T app wget -qO- http://127.0.0.1:5000/api/health
 ### Reflection on impact
 
 AI accelerated boilerplate, exhaustive test generation, UI polish, documentation, and debugging. The most valuable checks remained explicit requirements and executable tests: early failures exposed real serializer/concurrency issues and clarified edge cases. Reviewing diffs, checking secrets/no-side-effects, validating authorization, preserving honest test results, and verifying Docker + Git + CI/CD remain necessary human/AI review responsibilities. Prompting works best when requirements are precise and outputs are inspected incrementally rather than accepted wholesale.
+
+## Test report and deliverables
+
+- Test report: [docs/test-report.md](./docs/test-report.md) (92/92 backend tests passing; coverage summary).
+- Architecture/API docs: [docs/architecture.md](./docs/architecture.md), [docs/api.md](./docs/api.md).
+- TDD history note: [docs/tdd.md](./docs/tdd.md).
+- EC2 infra/config: [infra/ec2/EC2-CONFIG.md](./infra/ec2/EC2-CONFIG.md).
+- AI prompts (effective prompts + example, per owner instruction): [prompts/README.md](./prompts/README.md).
 
 ## Git workflow
 
